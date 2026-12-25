@@ -338,7 +338,13 @@ def paired_block_bootstrap(
     The same contiguous block indices are applied to both methods and all phases
     within each walk to preserve temporal autocorrelation and pairing.
     """
-    walks = sorted(set(err_by_walk_baseline) & set(err_by_walk_candidate) & set(valid_by_walk))
+    walks = sorted(err_by_walk_baseline)
+    if set(walks) != set(err_by_walk_candidate) or not set(walks).issubset(valid_by_walk):
+        raise ValueError("Paired comparisons require identical walks and a mask for each")
+    if not (np.isfinite(block_s) and np.isfinite(dt_s) and block_s > 0 and dt_s > 0):
+        raise ValueError("Block length and sample interval must be finite and positive")
+    if not isinstance(n_draws, (int, np.integer)) or n_draws < 1:
+        raise ValueError("Expected a positive number of bootstrap draws")
     if not walks:
         raise ValueError("No common walks provided to paired_block_bootstrap")
 
@@ -353,8 +359,11 @@ def paired_block_bootstrap(
         b_list = [np.asarray(e, dtype=np.float64) for e in err_by_walk_baseline[w]]
         c_list = [np.asarray(e, dtype=np.float64) for e in err_by_walk_candidate[w]]
         n = valid.size
-        if n == 0 or not b_list or not c_list:
-            continue
+        if valid.ndim != 1 or not valid.any() or not b_list or not c_list:
+            raise ValueError(f"{w}: need a valid time grid and runs from both methods")
+        for errors in b_list + c_list:
+            if errors.shape != valid.shape or not np.isfinite(errors[valid]).all():
+                raise ValueError(f"{w}: every run needs finite errors on the same valid grid")
         base_walk_p95.append(_phase_avg_p95(b_list, valid))
         cand_walk_p95.append(_phase_avg_p95(c_list, valid))
         n_blocks = int(np.ceil(n / block_len))
