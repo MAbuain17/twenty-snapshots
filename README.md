@@ -4,7 +4,9 @@
 
 ![Twenty Snapshots overview](docs/figures/showcase_01_flagship_cover_1080p.png)
 
-> **Executive Summary:** On **Fraunhofer IIS IPIN 2025 Track 7** indoor warehouse recordings (`3.75 GHz`, `100 MHz`, `4 Rx × 43` delay taps, `490,884` rows), averaging longer bursts monotonically lowers static fingerprint error (`3.83 m → 1.80 m` median for `L = 1 → 20`). Under an equal snapshot budget (`20` per `5 s` block, exact DP feasibility across `20 × 250 ms` slots), **no single fixed periodic schedule dominates both primary walks**: on `test_1` (`inertial_only` P95 `7.20 m`), `1×20` beats `20×1` (`3.22 m` vs. `5.19 m`); on `test_2` (`inertial_only` P95 `30.86 m`), the order reverses (`20×1` at `4.36 m` vs. `1×20` at `8.83 m`). Frozen prior to opening any trial file, the causal `HistGBR` scheduler (`learned_full`) cuts primary mean P95 from **`4.90 m` (`periodic_2x10`) to `3.85 m` (`+21.34%`, 95% CI `[-7.7%, +54.8%]`)**, finishes first among all primary schedules, lowers mean time above `3 m` (`11.2% → 10.6%`), and edges out `periodic_2x10` on the separate `test_3` walk (`2.37 m → 2.33 m`). The `10%` target required improvement on both primary walks simultaneously, so it was not met (`test_1`: `3.60 m → 3.75 m`, `-4.11%`).
+**The learned scheduler reduced mean P95 positioning error from 4.90 m to 3.85 m, but missed the target of at least 10% improvement on each primary walk.** Compared with the fixed `periodic_2x10` schedule, error rose from 3.60 m to 3.75 m on the first walk and fell from 6.19 m to 3.95 m on the second. The estimated mean improvement was 21.34%. Its 95% paired block bootstrap interval (−7.7% to +54.8%) includes zero.
+
+The experiment used Fraunhofer IIS IPIN 2025 Track 7 warehouse recordings (3.75 GHz, 100 MHz, four receivers and 43 delay taps). Each scheduler spent 20 snapshots per five seconds. One burst of 20 beat 20 single snapshots on the first walk (3.22 m versus 5.19 m), while the order reversed on the second (8.83 m versus 4.36 m). On the separate third walk, the learned schedule and fixed baseline were close (2.33 m versus 2.37 m).
 
 ---
 
@@ -24,7 +26,7 @@
 | Ablations | `learned_no_motion` / `learned_no_radio` | `3.63 m` (`+25.8%`) / `3.46 m` (`+29.4%`) | Both improve on `T1` and `T2` (CIs `> 0%`) |
 | Filter calibration | Mean 2D NIS (`E[χ²₂] = 2.0`) | `1.43–1.87` | Rejection rate `1.8–3.6%` at `χ² = 9.21` |
 | Pareto frontier | Nondominated points (`T1` & `T2`) | `b10_periodic_10x1`, `learned_full`, `unrestricted_L20` | `learned_full` (`20/5 s`) dominates all `B=40` runs |
-| Tests | Unit, budget, causality, leakage, scoring | `42 / 42` pass | `4` starter + `38` suite |
+| Tests | Unit, budget, causality, leakage, scoring | `make test` | Includes paired replay input checks |
 
 ---
 
@@ -79,7 +81,7 @@ In the HDF5 files, `quat` is stored as `(x, y, z, w)` rather than `(w, x, y, z)`
 - **Block-offset sensitivity:** `learned_full` beats `periodic_2x10` at all four offsets (`0.00 s`: `+21.3%`, `1.25 s`: `+15.8%`, `2.50 s`: `+20.5%`, `3.75 s`: `+13.9%`).
 - **Delivery lag (`+100 ms`):** `4.93 m → 4.01 m` (`+18.7%`).
 - **Fixed-gain `0.30`:** all schedules degrade to `6.72–10.04 m`, confirming that calibrated covariance weighting drives accuracy.
-- **Budget scaling:** at `B = 10`, `10×1` (`4.81 m`) beats `learned_full` (`5.01 m`); at `B = 20`, `learned_full` (`3.85 m`) wins outright and Pareto-dominates every `B = 40` run (`4×10`: `3.86 m`, `b40_learned_full`: `3.87 m`, `2×20`: `4.74 m`).
+- **Budget scaling:** at `B = 10`, `10×1` (`4.81 m`) beats `learned_full` (`5.01 m`); at `B = 20`, `learned_full` (`3.85 m`) has a lower measured mean P95 than every `B = 40` run (`4×10`: `3.86 m`, `b40_learned_full`: `3.87 m`, `2×20`: `4.74 m`).
 - **Scheduler behavior & ablations:** `learned_full` mixes all four burst lengths (`L=1: 290`, `L=5: 452`, `L=10: 311`, `L=20: 217` across `T1` and `T2`), but front-loads `70.6%` of bursts into slots `0–3` (`79.3%` forced skips) because greedy myopic scoring has no dynamic value for remaining block time. `learned_no_radio` (`3.46 m`) and `learned_no_motion` (`3.63 m`) both beat `periodic_2x10` on both primary walks with positive bootstrap CIs; they are reported alongside `learned_full` as ablations.
 - **Why ~40–49% of accepted fixes increase instantaneous error:** mean 2D NIS sits at `1.43–1.87` (theoretical `E[χ²₂] = 2.0`), so the filter is slightly conservative rather than overconfident. When the current EKF error (~`1.2 m`) is already smaller than single-burst radio noise (`1.7–3.8 m`), an unbiased correction steps slightly farther from truth on roughly 40% of updates while still reducing drift and tail error over the walk.
 
@@ -116,7 +118,7 @@ twenty-snapshots/
 ├── 05_figures_audit/          # Figure generator and archive packager
 ├── 06_media_replay/           # 60 s replay renderer and preview GIF
 ├── configs/default.yaml       # Experiment configuration and pre-lock deviation note
-├── tests/                     # 38 unit, budget, causality, leakage, PSD, and scoring tests
+├── tests/                     # Unit, budget, causality, leakage, PSD, and scoring tests
 ├── pilot/ & starter/          # Reference pilot and budget files
 ├── docs/                      # methods.md, limitations.md, figures/, video/
 ├── runs/locked/               # Frozen manifest.json and locked CSV/JSON outputs

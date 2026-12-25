@@ -22,10 +22,10 @@ import pandas as pd
 from twenty.budget import periodic_phases
 from twenty.evaluate import (
     detect_turn_events,
-    paired_block_bootstrap,
     phase_average_metrics,
     score_replay,
 )
+from twenty.paired_inputs import checked_bootstrap
 from twenty.io import load_dataset
 from twenty.policies import (
     CovarianceTriggerPolicy,
@@ -407,7 +407,7 @@ def _merge_parts(locked_dir: Path, manifest: dict, bundle: dict) -> None:
 
     paired_rows: list[dict[str, Any]] = []
     for base_m, cand_m in uniq:
-        bs_res = paired_block_bootstrap(
+        bs_res = checked_bootstrap(
             {w: phase_errors[w][base_m] for w in primary_walks},
             {w: phase_errors[w][cand_m] for w in primary_walks},
             {w: valid_masks[w] for w in primary_walks},
