@@ -1,0 +1,65 @@
+# Twenty Snapshots experiment configuration (pre-lock defaults)
+seed: 42
+bootstrap_draws: 2000
+bootstrap_block_s: 30.0
+bootstrap_seed: 20261224
+random_policy_seeds: [
+  101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
+  111, 112, 113, 114, 115, 116, 117, 118, 119, 120,
+  121, 122, 123, 124, 125, 126, 127, 128, 129, 130
+]
+
+clock:
+  init_rows: 20
+  start_s: 0.25
+  slot_s: 0.25
+  slots_per_block: 20
+  score_dt_s: 0.10
+  max_ref_gap_s: 0.05
+  block_offsets_s: [0.0, 1.25, 2.5, 3.75]
+  delivery_delay_s: 0.0
+
+budgets:
+  primary: 20
+  sensitivity: [10, 40]
+  actions: [0, 1, 5, 10, 20]
+
+radio:
+  n_neighbors: 5
+  # Deviation recorded pre-lock from Q1-Q3 OOF & Q4 dev gate:
+  # Masked per-tap normalization pulled <4-Rx bank entries into 61% of clean 4-Rx queries,
+  # inflating L=5 Q4 closed-loop P95 from 3.19 m (zero-filled) to 4.93 m (masked).
+  masked: false
+  min_common_rx: 2
+  n_spread_bins: 3
+  shrinkage_pseudo_obs: 50.0
+  min_cov_eig: 0.04
+  purge_s: 10.0
+
+motion:
+  nominal_fs_hz: 100.0
+  bandpass_hz: [0.7, 3.0]
+  min_step_interval_s: 0.30
+  quat_norm_tol: 0.05
+  yaw_rate_window_s: 0.50
+
+filter:
+  init_heading_std_deg: 20.0
+  init_stride_std: 0.15
+  mahalanobis_gate_chi2: 9.21
+  fixed_gain: 0.30
+  q_pos_per_s: 0.02
+  q_bias_per_s: 0.0025
+  q_stride_per_s: 0.001
+  q_bias_per_step: 0.0004
+  q_stride_per_step: 0.0002
+
+learning:
+  branch_horizon_s: 2.0
+  sample_step_slots: 2
+  max_depth: 3
+  learning_rate: 0.05
+  max_iter: 100
+  min_samples_leaf: 30
+  early_stopping: false
+  trigger_percentiles: [50, 75, 90]

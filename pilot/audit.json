@@ -1,0 +1,63 @@
+{
+  "audit": {
+    "training": {
+      "rows": 180622,
+      "seconds": 1816.21,
+      "median_ms": 10.0,
+      "max_ms": 30.0,
+      "zero_cir_pct": [
+        1.852,
+        0.727,
+        1.126,
+        3.076
+      ],
+      "suspect_quaternions": 323
+    },
+    "test_1": {
+      "rows": 121622,
+      "seconds": 1216.21,
+      "median_ms": 10.0,
+      "max_ms": 10.0,
+      "zero_cir_pct": [
+        0.244,
+        0.862,
+        2.765,
+        1.41
+      ],
+      "suspect_quaternions": 104
+    },
+    "test_2": {
+      "rows": 128904,
+      "seconds": 1289.03,
+      "median_ms": 10.0,
+      "max_ms": 10.0,
+      "zero_cir_pct": [
+        0.391,
+        0.725,
+        3.989,
+        2.51
+      ],
+      "suspect_quaternions": 59
+    },
+    "test_3": {
+      "rows": 59736,
+      "seconds": 597.35,
+      "median_ms": 10.0,
+      "max_ms": 10.0,
+      "zero_cir_pct": [
+        0.554,
+        0.511,
+        3.482,
+        0.464
+      ],
+      "suspect_quaternions": 16
+    }
+  },
+  "training_only": {
+    "n": 3633,
+    "median_m": 4.605188194236437,
+    "p95_m": 8.606844171892005,
+    "under2_pct": 9.468758601706579,
+    "over5_pct": 42.38921001926782
+  }
+}

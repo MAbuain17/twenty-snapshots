@@ -1,0 +1,27 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+.pytest_cache/
+
+# Raw dataset recordings (never commit or package)
+data/
+*.h5
+*.hdf5
+*.part
+
+# Heavy runtime artifacts & scratch outputs
+runs/*
+!runs/pilot/
+!runs/locked/
+runs/locked/*.csv.gz
+runs/locked/*.pkl
+runs/locked/*.npz
+runs/locked/*.joblib
+runs/locked/results/part_*.pkl
+
+# Large video assets (keep preview.gif and fallback PNG)
+docs/video/*.mp4
+*.zip
