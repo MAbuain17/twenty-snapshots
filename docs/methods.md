@@ -65,3 +65,36 @@ For the learned scheduler:
 ## 5. Evaluation & Statistical Reporting
 
 Scores are computed offline on a `10 Hz` causal grid against linearly interpolated reference positions (no extrapolation; bracketing gaps `> 50 ms` flagged). Metrics include time-weighted P95, median, mean, time and fraction above `3 m`, longest continuous excursion above `3 m`, harmful accepted updates (fixes immediately increasing Euclidean error), forced decisions, and right-censored post-turn recovery (first sustained `1.0 s` within `3 m` after a reference heading change `> 45°` over `2 s` with `>= 0.5 m` displacement on each side). Primary-pair (`test_1`, `test_2`) uncertainty uses `2,000` paired `30 s` moving-block bootstrap draws preserving policy and phase pairing inside each walk. `test_3` is reported separately throughout.
+
+## 6. Post-Lock Diagnostics
+
+### Filter Calibration (2D Normalized Innovation Squared)
+
+For a well-calibrated 2D Kalman filter, `E[vᵀ S⁻¹ v] = 2.0` and `P(χ²₂ > 9.21) = 1.0%`. Across `test_1` and `test_2`:
+
+| Policy | Updates (`n`) | Mean NIS | Median NIS | P95 NIS | Gate Reject Rate |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `periodic_20x1` | `10,000` | `1.43` | `0.69` | `5.22` | `1.82%` |
+| `periodic_4x5` | `2,000` | `1.86` | `0.80` | `6.40` | `3.15%` |
+| `periodic_2x10` | `1,000` | `1.72` | `0.82` | `5.60` | `2.60%` |
+| `periodic_1x20` | `500` | `1.87` | `0.76` | `6.52` | `3.60%` |
+| `learned_full` | `1,270` | `1.68` | `0.78` | `6.05` | `2.52%` |
+| `unrestricted_L20` | `10,000` | `1.57` | `0.60` | `5.27` | `2.12%` |
+
+The filter is slightly conservative (`1.43–1.87 < 2.0`) with heavier tails than a pure Gaussian (`1.8–3.6%` gate rejections vs. `1.0%` nominal).
+
+### Cross-Recording Orientation Verification
+
+| Recording | Mean `R @ acc` (m/s²) | Initial Heading Offset | Jumps `> 20°` |
+| :--- | :--- | ---: | ---: |
+| `training` | `[0.05, -0.06, 9.77]` | `-78.9°` (`n = 56`) | `30` |
+| `test_1` | `[0.03, -0.04, 9.77]` | `+12.6°` (`n = 45`) | `13` |
+| `test_2` | `[0.00, -0.02, 9.80]` | `-12.2°` (`n = 26`) | `26` |
+| `test_3` | `[0.01, 0.02, 9.69]` | `-79.1°` (`n = 57`) | `0` |
+
+### Pareto Frontier & Scheduler Diagnostics
+
+- **Descriptive Pareto check (`test_1` & `test_2` mean P95 vs. snapshots / `5 s`):** out of `15` evaluated operating points across `B ∈ {10, 20, 40}` and `unrestricted_L20`, only three are nondominated: `b10_periodic_10x1` (`4.81 m` @ `10`), `learned_full` (`3.85 m` @ `20`), and `unrestricted_L20` (`1.93 m` @ `400`). Every `B = 40` run (`4×10`: `3.86 m`, `b40_learned_full`: `3.87 m`, `2×20`: `4.74 m`) is dominated by `learned_full` at half the snapshot cost.
+- **Prior-only sanity baseline:** predicting the constant training Q1–Q3 reference centroid yields `12.26 m` / `12.21 m` / `12.06 m` P95 on `test_1` / `test_2` / `test_3` (`91.0–94.6% > 3 m`).
+- **Turn recovery grid offset:** because the `10 Hz` scoring grid starts at `0.25 s`, turns already within `3.0 m` at the event center report `0.05 s` (half-grid spacing) for `turn_median_recovery_s`. `turn_p90_recovery_s` cleanly separates the tail behavior across schedules (`fig4_turn_recovery_and_harmful_fixes.png`).
+- **Greedy front-loading:** across `test_1` and `test_2`, `learned_full` selects `L = {1: 290, 5: 452, 10: 311, 20: 217}`, placing `70.6%` of non-zero bursts in slots `0–3` (`mean slot = 3.1`, `79.3%` forced skips). Replacing myopic single-step scoring with a finite-horizon value function over `(remaining_budget, slots_left)` is the clearest follow-on improvement.

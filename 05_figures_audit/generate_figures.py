@@ -161,7 +161,7 @@ def make_showcase_01(out_path: Path, summary: dict, df_m: pd.DataFrame, tracks: 
         fig.text(0.652, y_top - 0.103, sub, color="#CBD5E1", fontsize=8.7)
         y_top -= 0.132
 
-    fig.text(0.045, 0.042, "Mohamed Abuain  ·  University of Edinburgh  ·  Data: Fraunhofer IIS IPIN 2025 Track 7 (CC BY-SA 4.0)  ·  Offline causal replay (no RF airtime or battery measurements)", color="#94A3B8", fontsize=8.8)
+    fig.text(0.045, 0.042, "Mohamed Abuain  ·  University of Edinburgh  ·  Data: Fraunhofer IIS IPIN 2025 Track 7 (CC BY-SA 4.0)", color="#94A3B8", fontsize=9.0)
     fig.savefig(out_path, dpi=120, facecolor=NAVY)
     plt.close(fig)
 
@@ -473,6 +473,7 @@ def make_ieee_figs(fig_dir: Path, pilot_burst: dict, tracker_dev: dict, summary:
     fig, axes = plt.subplots(1, 2, figsize=(10.2, 4.1), dpi=300, sharey=True)
     for ax, walk in zip(axes, ["test_1", "test_2"]):
         r = refs[refs["walk"] == walk].sort_values("t_s")
+        xlim_max = 6.5
         for method, lbl, col, ls in [
             ("inertial_only", "Inertial only", MUTED, ":"),
             (sb, f"Baseline ({sb})", CRIMSON, "--"),
@@ -483,17 +484,19 @@ def make_ieee_figs(fig_dir: Path, pilot_burst: dict, tracker_dev: dict, summary:
             n = min(len(r), len(t))
             err = np.hypot(t["x"].values[:n] - r["ref_x"].values[:n], t["y"].values[:n] - r["ref_y"].values[:n])
             err = np.sort(err[r["ref_valid"].values[:n].astype(bool)])
+            if method != "inertial_only":
+                xlim_max = max(xlim_max, float(np.quantile(err, 0.985)) * 1.05)
             cdf = np.linspace(0, 1, len(err))
             ax.plot(err, cdf, color=col, ls=ls, lw=1.8, label=lbl)
         ax.axvline(3.0, color=AMBER, ls=":", lw=1.0, label="3 m threshold")
         ax.axhline(0.95, color=SLATE, ls=":", lw=0.9)
-        ax.set_xlim(0, min(12.0, float(np.quantile(err, 0.995)) * 1.4))
+        ax.set_xlim(0, min(12.0, xlim_max))
         ax.set_xlabel("Horizontal error (m)"); ax.set_title(f"{walk} CDF (10 Hz)")
         ax.grid(True)
     axes[0].set_ylabel("Cumulative fraction"); axes[1].legend(loc="lower right", fontsize=7.6)
     plt.tight_layout(); fig.savefig(fig_dir / "fig3_error_cdf_and_excursion.png", dpi=300); plt.close(fig)
 
-    # Fig 4: Turn recovery & harmful update rate
+    # Fig 4: Turn recovery (P90, discriminating tail) & harmful update rate
     fig, axes = plt.subplots(1, 2, figsize=(10.2, 4.1), dpi=300)
     ms4 = ["periodic_20x1", "periodic_4x5", "periodic_2x10", "periodic_1x20", summary["best_heuristic"], "learned_full"]
     lb4 = ["20×1", "4×5", "2×10", "1×20", "Heur.", "Learned"]
@@ -506,13 +509,16 @@ def make_ieee_figs(fig_dir: Path, pilot_burst: dict, tracker_dev: dict, summary:
     axes[0].set_ylabel("Harmful accepted fixes (%)"); axes[0].set_title("Accepted Fixes Increasing Error")
     axes[0].grid(True, axis="y"); axes[0].legend()
 
-    r1 = [_get_metric(df_m, "test_1", m)["turn_median_recovery_s"] for m in ms4]
-    r2 = [_get_metric(df_m, "test_2", m)["turn_median_recovery_s"] for m in ms4]
-    axes[1].bar(x4 - w4/2, r1, width=w4, color=BLUE, label="test_1")
-    axes[1].bar(x4 + w4/2, r2, width=w4, color=TEAL, label="test_2")
+    r1 = [_get_metric(df_m, "test_1", m)["turn_p90_recovery_s"] for m in ms4]
+    r2 = [_get_metric(df_m, "test_2", m)["turn_p90_recovery_s"] for m in ms4]
+    b1 = axes[1].bar(x4 - w4/2, r1, width=w4, color=BLUE, label="test_1 (61 turns)")
+    b2 = axes[1].bar(x4 + w4/2, r2, width=w4, color=TEAL, label="test_2 (99 turns)")
+    for b, v in list(zip(b1, r1)) + list(zip(b2, r2)):
+        axes[1].text(b.get_x() + b.get_width()/2, v + 0.06, f"{v:.2f}", ha="center", va="bottom", fontsize=6.4, color=NAVY)
     axes[1].set_xticks(x4); axes[1].set_xticklabels(lb4)
-    axes[1].set_ylabel("Median turn recovery (s)"); axes[1].set_title("Post-Turn Recovery (<= 3 m for 1 s)")
-    axes[1].grid(True, axis="y"); axes[1].legend()
+    axes[1].set_ylabel("P90 turn recovery (s)"); axes[1].set_title("Post-Turn Recovery Tail (≤ 3 m for 1 s)")
+    axes[1].set_ylim(0, max(max(r1), max(r2)) * 1.18)
+    axes[1].grid(True, axis="y"); axes[1].legend(fontsize=7.6)
     plt.tight_layout(); fig.savefig(fig_dir / "fig4_turn_recovery_and_harmful_fixes.png", dpi=300); plt.close(fig)
 
     # Fig 5: Representative action timeline & remaining budget
@@ -534,7 +540,7 @@ def make_ieee_figs(fig_dir: Path, pilot_burst: dict, tracker_dev: dict, summary:
 
     bar_colors = [LENGTH_COLORS.get(int(v), SLATE) for v in act["requested_L"].values]
     axes[1].bar(act["t_s"].values, act["requested_L"].values, width=0.20, color=bar_colors)
-    axes[1].set_ylabel("Burst L"); axes[1].set_yticks([0, 1, 5, 10, 20]); axes[1].grid(True, axis="y")
+    axes[1].set_ylabel("Burst L"); axes[1].set_yticks([0, 5, 10, 20]); axes[1].grid(True, axis="y")
 
     axes[2].step(act["t_s"].values, act["balance_after"].values, where="post", color=TEAL, lw=1.5)
     axes[2].set_ylabel("Remaining budget"); axes[2].set_xlabel("Walk time (s)")
@@ -547,7 +553,7 @@ def make_ieee_figs(fig_dir: Path, pilot_burst: dict, tracker_dev: dict, summary:
     labels_p = [f"{r['candidate']} vs {r['baseline']}" for _, r in sub_p.iterrows()]
     y_p = np.arange(len(sub_p))
     ax.axvline(0.0, color=SLATE, lw=1.1, ls="--")
-    ax.axvline(10.0, color=GREEN, lw=1.1, ls=":", label="10% practical target")
+    ax.axvline(10.0, color=GREEN, lw=1.1, ls=":", label="10% target")
     x_est = sub_p["pct_improvement"].values
     xerr_lo = x_est - sub_p["ci95_low_pct"].values
     xerr_hi = sub_p["ci95_high_pct"].values - x_est
@@ -556,7 +562,7 @@ def make_ieee_figs(fig_dir: Path, pilot_burst: dict, tracker_dev: dict, summary:
     ax.invert_yaxis()
     ax.set_xlabel("Equal-trial mean P95 improvement (%) with 30 s block-bootstrap 95% CI")
     ax.set_title("Paired Primary-Pair Comparisons (Test 1 & Test 2, 2,000 draws)")
-    ax.grid(True, axis="x"); ax.legend(loc="lower right")
+    ax.grid(True, axis="x"); ax.legend(loc="upper left")
     plt.tight_layout(); fig.savefig(fig_dir / "fig6_ablations_and_sensitivities.png", dpi=300); plt.close(fig)
 
 
